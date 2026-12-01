@@ -1,2 +1,13 @@
-**/__pycache__/
 .env
+*.session
+*.session-journal
+*.session-shm
+*.session-wal
+cookies.txt
+downloads/
+data/
+__pycache__/
+*.pyc
+*.bak*
+venv/
+.venv/

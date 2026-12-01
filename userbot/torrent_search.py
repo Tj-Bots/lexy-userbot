@@ -3,6 +3,7 @@ import secrets
 import aiohttp
 import json
 from pyrogram import Client, filters
+from pyrogram.types import LinkPreviewOptions, ReplyParameters
 from telegraph import Telegraph
 from bs4 import BeautifulSoup
 from urllib.parse import quote
@@ -121,10 +122,10 @@ async def search_nyaa(session, encoded):
         print(f"Nyaa error: {e}")
     return results
 
-@Client.on_message(filters.regex(r"^!search (.*)") & filters.me)
+@Client.on_message(filters.regex(r"^[!.]search (.*)") & filters.me)
 async def search_handler(client, message):
     query = message.matches[0].group(1)
-    status_msg = await message.edit(f"<tg-emoji emoji-id='5231012545799666522'>🔍</tg-emoji> **Searching for:** `{query}`...")
+    status_msg = await message.edit(f"<tg-emoji emoji-id='5271758960666373866'>🔍</tg-emoji> **Searching for:** `{query}`...")
     
     encoded = quote(query)
     
@@ -162,13 +163,13 @@ async def search_handler(client, message):
     for i, r in enumerate(all_results, 1):
         share_link = f"https://t.me/share/url?url=%60%60%60{quote(r['magnet'])}%60%60%60"
         
-        html_content += f"<b>{i}. <a href='{r['info_url']}'>{r['name'][:100]}</a></b>"
+        html_content += f"<br><br><b>{i}. <a href='{r['info_url']}'>{r['name'][:100]}</a></b>"
         html_content += f"<blockquote>"
         html_content += f"📦 <b>Size:</b> {r['size']}<br>"
         html_content += f"🟢 <b>Seeds:</b> {r['seeders']} | 🔴 <b>Leech:</b> {r['leechers']}<br>"
         html_content += f"🌐 <b>Source:</b> {r['source']}<br><br>"
         html_content += f"📤 <a href='{share_link}'><b>Share Magnet to Telegram</b></a>"
-        html_content += f"</blockquote><br> <br>"
+        html_content += f"</blockquote><br>\n"
     
     me = await client.get_me()
     try:
@@ -185,7 +186,7 @@ async def search_handler(client, message):
             f"<tg-emoji emoji-id='5206607081334906820'>✔️</tg-emoji> **Found {len(all_results)} results for `{query}`**\n"
             f"<blockquote>{sources_text}</blockquote>\n\n"
             f"<tg-emoji emoji-id='5271604874419647061'>🔗</tg-emoji> **Telegraph Page:**\n{page_url}",
-            disable_web_page_preview=False
+            link_preview_options=LinkPreviewOptions(is_disabled=False)
         )
     except Exception as e:
         await status_msg.edit(f"<tg-emoji emoji-id='5226660202035554522'>✖️</tg-emoji> **Error creating page:** `{e}`")

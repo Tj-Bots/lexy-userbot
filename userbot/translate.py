@@ -1,25 +1,26 @@
-from pyrogram import Client, filters
+"""Translate: .tr [lang] text  |  reply + .tr [lang]. Default: Hebrew <-> English."""
 from deep_translator import GoogleTranslator
+from pyrogram import Client
 
-@Client.on_message(filters.regex(r"^!tr(?:\s+(.+))?$") & filters.me)
-async def translate_handler(client, message):
-    text = ""
-    
-    if message.matches[0].group(1):
-        text = message.matches[0].group(1).strip()
-    elif message.reply_to_message and (message.reply_to_message.text or message.reply_to_message.caption):
-        text = message.reply_to_message.text or message.reply_to_message.caption
-    else:
-        return
+from ubcommon import cmd
 
+
+@Client.on_message(cmd("tr", "translate"))
+async def translate_cmd(client, message):
+    args = message.command[1:]
+    lang = None
+    if args and len(args[0]) in (2, 5) and args[0].replace("-", "").isalpha() and args[0].islower():
+        lang, args = args[0], args[1:]
+    text = " ".join(args).strip()
+    if not text and message.reply_to_message:
+        text = (message.reply_to_message.text or message.reply_to_message.caption or "").strip()
+    if not text:
+        return await message.edit("**Usage :-** `.tr text`, `.tr fr text`, or reply with `.tr`")
+    if not lang:
+        has_he = any("\u0590" <= c <= "\u05EA" for c in text)
+        lang = "en" if has_he else "iw"
     try:
-        is_hebrew = any("\u0590" <= c <= "\u05EA" for c in text)
-        target = 'en' if is_hebrew else 'iw'
-        
-        translated = GoogleTranslator(source='auto', target=target).translate(text)
-        
-        # עריכה ישירה בלי הודעות ביניים
-        await message.edit(f"🔤 **תרגום ({target}):**\n\n{translated}")
-        
-    except:
-        pass # בשביל לא לפוצץ בשגיאות אם גוגל חוסם זמנית
+        out = GoogleTranslator(source="auto", target=lang).translate(text)
+        await message.edit(f"**☞ Translation ({lang})**\n\n{out}")
+    except Exception as e:
+        await message.edit(f"**❌ Translation failed :-** `{type(e).__name__}`")

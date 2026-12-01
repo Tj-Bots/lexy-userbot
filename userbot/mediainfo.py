@@ -3,6 +3,7 @@ import asyncio
 import secrets
 import aiofiles
 from pyrogram import Client, filters
+from pyrogram.types import LinkPreviewOptions, ReplyParameters
 from telegraph import Telegraph
 
 section_dict = {"General": "🗒", "Video": "🎞", "Audio": "🔊", "Text": "🔠", "Image": "🖼", "Menu": "🗃"}
@@ -75,16 +76,16 @@ def create_telegraph_page(title, content, client_name):
     )
     return response['url']
 
-@Client.on_message(filters.regex(r"^!mediainfo$") & filters.me)
+@Client.on_message(filters.regex(r"^[!.](?:mediainfo|mi)$") & filters.me)
 async def mediainfo_handler(client, message):
     if not message.reply_to_message:
-        return await message.edit("❌ הגב על קובץ מדיה.")
+        return await message.edit("**Usage :-** reply to a media file with `.mediainfo`")
     
     replied_msg = message.reply_to_message
     file_obj = replied_msg.video or replied_msg.document or replied_msg.audio or replied_msg.animation
     
     if not file_obj:
-        return await message.edit("❌ אין מדיה מתאימה בהודעה.")
+        return await message.edit("**❌ No supported media in that message.**")
 
     await message.edit("__Generating MediaInfo...__")
 
@@ -110,7 +111,7 @@ async def mediainfo_handler(client, message):
         output = stdout.decode().strip()
 
         if not output:
-            return await message.edit("❌ שגיאה בהפקת המידע.")
+            return await message.edit("**❌ Could not generate the info.**")
 
         file_name = getattr(file_obj, "file_name", "Unknown File")
         parsed_content = parseinfo(output, file_obj.file_size)
@@ -121,11 +122,11 @@ async def mediainfo_handler(client, message):
         
         await message.edit(
             f"**MediaInfo:**\n\n**➲ Link**\n{link}",
-            disable_web_page_preview=False
+            link_preview_options=LinkPreviewOptions(is_disabled=False)
         )
 
     except Exception as e:
-        await message.edit(f"❌ שגיאה: `{e}`")
+        await message.edit(f"**❌ Error :-** `{e}`")
         
     finally:
         if os.path.exists(file_path):

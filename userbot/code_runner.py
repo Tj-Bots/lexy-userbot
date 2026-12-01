@@ -21,6 +21,22 @@ from pyrogram import Client, enums, filters, raw, types
 from pyrogram import utils as pyroutils
 from pyrogram.types import LinkPreviewOptions, Message, InputMediaDocument
 
+
+# ==================== BOT CONFIG ====================
+
+
+# ==================== BOT CLIENT SETUP ====================
+bot_client = None
+
+async def init_bot():
+    """The helper bot client started by helper_bot.py (None when HELPER_BOT_TOKEN is not set)."""
+    try:
+        import helper_bot
+        return helper_bot.bot
+    except Exception:
+        return None
+
+
 # ==================== UTILS ====================
 class db:
     _data = {"shell": {"timeout": 60}}
@@ -32,7 +48,7 @@ class db:
 def command(commands):
     if isinstance(commands, str):
         commands = [commands]
-    return filters.command(commands, prefixes=".")
+    return filters.command(commands, prefixes=[".", "!"])
 
 def paste_kaizoku(text):
     """Upload text to kaizoku paste service"""
@@ -68,16 +84,18 @@ async def shell_exec(command, timeout=60):
     return proc.returncode, stdout.decode(), stderr.decode()
 
 code_result = (
-    "<tg-emoji emoji-id=5260480440971570446>🌐</tg-emoji>  <b>Language:</b> <code>Python</code>\n\n<b><emoji id=5431376038628171216>💻</emoji> Code:</b>\n"
+    "<tg-emoji emoji-id=5260480440971570446>🌐</tg-emoji>  <b>Language:</b> <blockquote><i>Python</i></blockquote>\n\n<b><emoji id=5431376038628171216>💻</emoji> Code:</b>\n"
     '<pre language="{pre_language}">{code}</pre>\n\n'
     "{result}"
 )
 
 # ==================== PYTHON EXECUTOR ====================
 async def aexec(code, client: Client, message: Message, timeout=None):
+    bot_obj = await init_bot()
     exec_globals = {
         "app": client,
         "client": client,
+        "bot": bot_obj,
         "c": client,
         "m": message,
         "message": message,
@@ -126,25 +144,32 @@ async def python_exec(client: Client, message: Message):
         )
     
     code = message.text.split(maxsplit=1)[1]
-    await message.edit_text("<b>🔄 Executing Python code...</b>")
+    await message.edit_text("<b><tg-emoji emoji-id=5454074580010295588>🔄</tg-emoji> Executing Python code...</b>")
     
     try:
         start_time = perf_counter()
         result = await aexec(code, client, message, timeout=60)
         elapsed = round(perf_counter() - start_time, 5)
     except asyncio.TimeoutError:
+        elapsed = round(perf_counter() - start_time, 5)
         return await message.edit_text(
             code_result.format(
                 pre_language="python",
                 code=html.escape(code),
-                result="<b>❌ Timeout Error!</b>"
+                result=f"<b><tg-emoji emoji-id=5210952531676504517>❌</tg-emoji> Error:</b>\n<blockquote expandable>TimeoutError: Command took too long to execute (>60s)</blockquote>\n\n<i><b>Completed in {elapsed}s.</b></i>"
             ),
             link_preview_options=LinkPreviewOptions(is_disabled=True),
         )
     except Exception:
+        elapsed = round(perf_counter() - start_time, 5)
         error_text = format_exc()
         return await message.edit_text(
-            f"<b>❌ Error:</b>\n<code>{html.escape(error_text)}</code>"
+            code_result.format(
+                pre_language="python",
+                code=html.escape(code),
+                result=f"<b><tg-emoji emoji-id=5210952531676504517>❌</tg-emoji> Error:</b>\n<blockquote expandable>{html.escape(error_text)}</blockquote>\n\n<i><b>Completed in {elapsed}s.</b></i>"
+            ),
+            link_preview_options=LinkPreviewOptions(is_disabled=True),
         )
     
     if not result:
@@ -152,7 +177,6 @@ async def python_exec(client: Client, message: Message):
     
     # Handle long output
     if len(result) > 3000:
-        # Try kaizoku paste - עכשיו בלי await כי זו פונקציה רגילה!
         paste_data = paste_kaizoku(result)
         if paste_data and paste_data["status"]:
             result_text = (
@@ -209,28 +233,32 @@ async def shell_executor(client: Client, message: Message):
         )
     
     command_str = message.text.split(maxsplit=1)[1]
-    await message.edit_text(f"<b>🔄 Executing: {html.escape(command_str)}</b>")
+    await message.edit_text(f"<b><tg-emoji emoji-id=5454074580010295588>🔄</tg-emoji> Executing: {html.escape(command_str)}</b>")
     
     try:
         start_time = perf_counter()
         rcode, stdout, stderr = await shell_exec(command_str, timeout=30)
         elapsed = round(perf_counter() - start_time, 5)
     except asyncio.TimeoutError:
+        elapsed = round(perf_counter() - start_time, 5)
         return await message.edit_text(
-            f"<b>❌ Timeout Error!</b>\nCommand: <code>{html.escape(command_str)}</code>"
+            f"<b><emoji id=5431376038628171216>💻</emoji> Command:</b> <code>{html.escape(command_str)}</code>\n\n"
+            f"<b><tg-emoji emoji-id=5210952531676504517>❌</tg-emoji> Error:</b>\n<blockquote expandable>TimeoutError: Command took too long to execute (>30s)</blockquote>\n\n"
+            f"<i><b>Completed in {elapsed}s.</b></i>",
+            link_preview_options=LinkPreviewOptions(is_disabled=True),
         )
     
     output = stdout or stderr or "(no output)"
     
-    # Build base result text
     if stderr and rcode != 0:
-        result_prefix = f"<b>❌ Error (code {rcode}):</b>\n"
+        result_prefix = f"<b><tg-emoji emoji-id=5210952531676504517>❌</tg-emoji> Error (code {rcode}):</b>\n<blockquote expandable>"
+        final_output = f"{output}"
     else:
         result_prefix = f"<b><tg-emoji emoji-id=5472164874886846699>✨</tg-emoji> Output:</b>\n"
+        final_output = output
     
     # Handle long output
     if len(output) > 3000:
-        # Try kaizoku paste - בלי await!
         paste_data = paste_kaizoku(output)
         if paste_data and paste_data["status"]:
             result_text = (
@@ -248,7 +276,6 @@ async def shell_executor(client: Client, message: Message):
             bytes_io = BytesIO(output.encode())
             bytes_io.name = "output.txt"
             
-            # חותכים פקודה ארוכה מדי
             short_cmd = command_str[:200] + "..." if len(command_str) > 200 else command_str
             
             caption_text = (
@@ -267,9 +294,12 @@ async def shell_executor(client: Client, message: Message):
                 )
             )
     else:
-        result_text = f"{result_prefix}<pre>{html.escape(output)}</pre>\n\n<i><b>Completed in {elapsed}s.</b></i>"
+        if stderr and rcode != 0:
+            result_text = f"{result_prefix}<pre>{html.escape(final_output)}</pre>\n\n<i><b>Completed in {elapsed}s.</b></i>"
+        else:
+            result_text = f"{result_prefix}<pre>{html.escape(final_output)}</pre>\n\n<i><b>Completed in {elapsed}s.</b></i>"
         
         await message.edit_text(
-            f"<b><emoji id=5431376038628171216>💻</emoji> Command:</b> <code>{html.escape(command_str)}</code>\n\n{result_text}",
+            f"<b><tg-emoji emoji-id=5080342309917164317>📱</tg-emoji> Command:</b> <pre>{html.escape(command_str)}</pre>\n\n{result_text}",
             link_preview_options=LinkPreviewOptions(is_disabled=True),
         )

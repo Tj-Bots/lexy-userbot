@@ -1,20 +1,12 @@
-FROM python:3.11-slim
+FROM python:3.13-slim
 
-WORKDIR /app
-
-# Install system dependencies
-RUN apt-get update && apt-get install -y \
-    gcc \
-    python3-dev \
-    libmediainfo0v5 \
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ffmpeg curl libraqm0 libfreetype6 libgl1 libglib2.0-0 nodejs \
     && rm -rf /var/lib/apt/lists/*
 
-# Copy requirements and install
+WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-
-# Copy the rest of the code
 COPY . .
 
-# Run the bot
-CMD ["python", "lexy_main.py"]
+CMD ["python", "main.py"]

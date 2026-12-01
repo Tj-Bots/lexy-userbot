@@ -1,4 +1,5 @@
 from pyrogram import Client, filters
+from pyrogram.types import LinkPreviewOptions, ReplyParameters
 from gtts import gTTS
 from io import BytesIO
 import asyncio
@@ -14,7 +15,7 @@ def convert_to_audio(text):
     audio_file.seek(0)
     return audio_file
 
-@Client.on_message(filters.regex(r"^!(tts|שמע)(?:\s+(.+))?$") & filters.me)
+@Client.on_message(filters.regex(r"^[!.](tts|say)(?:\s+(.+))?$") & filters.me)
 async def tts_handler(client, message):
     text = ""
     
@@ -23,9 +24,9 @@ async def tts_handler(client, message):
     elif message.reply_to_message and (message.reply_to_message.text or message.reply_to_message.caption):
         text = message.reply_to_message.text or message.reply_to_message.caption
     else:
-        return await message.edit("⚠️ שימוש שגוי.\nתגיב !tts על הודעה או כתוב טקסט ליד הפקודה.")
+        return await message.edit("**Usage :-** `.tts text` or reply to a message with `.tts`")
 
-    await message.edit("**<tg-emoji emoji-id='6030555621739205413'>🎧</tg-emoji> מעבד סאונד...**")
+    await message.edit("**<tg-emoji emoji-id='6030555621739205413'>🎧</tg-emoji> Generating audio...**")
 
     try:
         loop = asyncio.get_running_loop()
@@ -34,9 +35,9 @@ async def tts_handler(client, message):
         await client.send_voice(
             chat_id=message.chat.id,
             voice=audio,
-            reply_to_message_id=message.reply_to_message.id if message.reply_to_message else message.id
+            reply_parameters=ReplyParameters(message_id=message.reply_to_message.id if message.reply_to_message else message.id)
         )
         await message.delete()
         
     except Exception as e:
-        await message.edit(f"❌ שגיאה: {e}")
+        await message.edit(f"**❌ Error :-** `{e}`")

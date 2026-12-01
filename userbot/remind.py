@@ -1,40 +1,41 @@
-from pyrogram import Client, filters
+"""Reminders: .remind <when> <text>   e.g. .remind 10m call mom / .remind tomorrow 9am gym"""
 import asyncio
-import dateparser
 from datetime import datetime
 
-@Client.on_message(filters.regex(r"^!remind\s+(.+)$") & filters.me)
-async def remind_handler(client, message):
-    args = message.matches[0].group(1).split(maxsplit=1)
-    if len(args) < 2: return
-    
-    time_str = args[0]
-    remind_text = args[1]
-    
-    target_time = dateparser.parse(time_str, settings={'PREFER_DATES_FROM': 'future'})
-    if not target_time: return
-    
-    now = datetime.now()
-    if target_time <= now: return
-    
-    delay = (target_time - now).total_seconds()
-    
-    await message.edit(f"💜 **תזכורת נקבעה!**\n⏰ בעוד {time_str}\n📝 `{remind_text}`")
-    
+import dateparser
+from pyrogram import Client
+from pyrogram.types import ReplyParameters
+
+from ubcommon import cmd
+
+
+def _split(text):
+    """Try the longest time prefix that dateparser understands (1-3 words)."""
+    words = text.split()
+    for n in (3, 2, 1):
+        if len(words) > n:
+            t = dateparser.parse(" ".join(words[:n]), settings={"PREFER_DATES_FROM": "future"})
+            if t:
+                return t, " ".join(words[:n]), " ".join(words[n:])
+    return None, None, None
+
+
+@Client.on_message(cmd("remind", "remindme"))
+async def remind_cmd(client, message):
+    if len(message.command) < 3:
+        return await message.edit("**Usage :-** `.remind 10m text` or `.remind tomorrow 9am text`")
+    when, label, body = _split(message.text.split(None, 1)[1])
+    if not when:
+        return await message.edit("**❌ Could not understand the time.** Try `10m`, `2h`, `tomorrow 9am`.")
+    delay = (when - datetime.now()).total_seconds()
+    if delay <= 0:
+        return await message.edit("**❌ That time is in the past.**")
+    await message.edit(f"**☞ Reminder set**\n➥ **In :-** `{label}`\n➥ **Text :-** `{body}`")
     await asyncio.sleep(delay)
-    
-    # הודעה בפרטי
-    await client.send_message(
-        chat_id="me",
-        text=f"🔔 **תזכורת לקסי!**\n\n📝 `{remind_text}`"
-    )
-    # הודעה בצ'אט המקורי
+    await client.send_message("me", f"**🔔 Reminder**\n\n`{body}`")
     try:
         if message.chat.id != (await client.get_me()).id:
-            await client.send_message(
-                chat_id=message.chat.id,
-                text=f"🔔 **תזכורת!**\n\n📝 `{remind_text}`",
-                reply_to_message_id=message.id
-            )
-    except:
+            await client.send_message(message.chat.id, f"**🔔 Reminder**\n\n`{body}`",
+                                      reply_parameters=ReplyParameters(message_id=message.id))
+    except Exception:
         pass
